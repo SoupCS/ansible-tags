@@ -1,0 +1,53 @@
+---
+- hosts: webservers
+  become: true
+
+  vars:
+    app_name: My Website
+    root_dir: /var/www/myapp
+    nginx_port: 8083
+
+  tasks:
+    - name: Install Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      tags: package
+
+    - name: Start Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+      tags: package
+
+    - name: Create website directory
+      ansible.builtin.file:
+        path: "{{ root_dir }}"
+        state: directory
+        mode: '0755'
+      tags: config
+
+    - name: Create HTML page
+      ansible.builtin.template:
+        src: index.html.j2
+        dest: "{{ root_dir }}/index.html"
+        mode: '0644'
+      tags: config
+
+    - name: Configure Nginx
+      ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/nginx.conf
+        mode: '0644'
+        validate: 'nginx -t -c %s'
+      notify: Reload nginx config
+      tags: config
+
+  handlers:
+    - name: Reload nginx config
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
